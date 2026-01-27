@@ -351,37 +351,43 @@ export const BILLBOARDS_CONFIG = {
 	billboards: [
 		{
 			position: { x: -80, y: 2.5, z: -70 }, // 广告牌位置
-			texture: "project-placeholder.webp", // 广告牌纹理（待替换为实际项目截图）
-			url: "https://github.com/liuyuanquan/portfolio-3d", // 点击链接
+			texture: "project-placeholder.png", // 广告牌纹理（待替换为实际项目截图）
+			videoUrl: "/video/skyreels.mp4", // 视频路径
+			url: "https://skyreels-website.vercel.app/", // 点击链接
 			type: "horizontal" as const, // 广告牌类型
 			rotation: Math.PI * 0.22, // 旋转角度
 			textPlane: {
+				text: 'SkyReels 是一个功能强\n大的 AI 视频创作平台，\n提供从文本到视频、图像、\n音乐、语音等多种 AI \n生成服务，帮助用户轻松\n创建专业级视频内容。',
 				texture: "project-placeholder.webp", // 文字面板纹理
-				position: { x: -70, y: 0.01, z: -48 }, // 文字面板位置
+				position: { x: -70, y: 0.01, z: -55 }, // 文字面板位置
 				size: { x: 15, y: 30 }, // 文字面板尺寸
 			},
 		},
 		{
 			position: { x: -45, y: 2.5, z: -78 },
 			texture: "project-placeholder.webp",
+			videoUrl: '',
 			url: "https://github.com/liuyuanquan/portfolio-3d",
 			type: "horizontal" as const,
 			rotation: Math.PI * 0.17,
 			textPlane: {
+				text: 'todo',
 				texture: "project-placeholder.webp",
-				position: { x: -42, y: 0.01, z: -53 },
+				position: { x: -42, y: 0.01, z: -63 },
 				size: { x: 15, y: 30 },
 			},
 		},
 		{
 			position: { x: -17, y: 1.25, z: -75 },
 			texture: "project-placeholder.webp",
+			videoUrl: '',
 			url: "https://github.com/liuyuanquan/portfolio-3d",
 			type: "vertical" as const,
 			rotation: Math.PI * 0.15,
 			textPlane: {
+				text: 'todo',
 				texture: "project-placeholder.webp",
-				position: { x: -14, y: 0.01, z: -49 },
+				position: { x: -14, y: 0.01, z: -63 },
 				size: { x: 15, y: 30 },
 			},
 		},

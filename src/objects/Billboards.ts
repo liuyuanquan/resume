@@ -34,6 +34,8 @@ export class Billboards {
 	private billboards: BillboardItem[] = [];
 	/** PROJECTS 文本标签 */
 	private projectsLabel!: THREE.Mesh;
+	/** 视频元素数组，用于后续清理 */
+	private videos: HTMLVideoElement[] = [];
 
 	constructor(world: World) {
 		this.world = world;
@@ -60,7 +62,7 @@ export class Billboards {
 		const borderColor = Billboards.BORDER_COLOR;
 
 		for (const itemConfig of BILLBOARDS_CONFIG.billboards) {
-			const { position, texture, url, type = "horizontal", rotation = 0 } = itemConfig;
+			const { position, texture, videoUrl, url, type = "horizontal", rotation = 0 } = itemConfig;
 			const { x, y, z } = position;
 
 			const config = type === "vertical" ? Billboards.VERTICAL_CONFIG : Billboards.HORIZONTAL_CONFIG;
@@ -72,11 +74,21 @@ export class Billboards {
 				size: config.signSize,
 				rotation,
 				texture,
+				videoUrl,
 				borderColor,
 				url,
 			});
 
-			const textPlane = this.createTexturedPlane(itemConfig.textPlane.position, itemConfig.textPlane.size, itemConfig.textPlane.texture);
+			// 使用 createFloatingLabel 替换 createTexturedPlane
+			const font = resourceManager.getFont()!;
+			const textPlane = createFloatingLabel({
+				font,
+				position: itemConfig.textPlane.position,
+				text: itemConfig.textPlane.text,
+				size: 1.2,
+				color: 0xffffff,
+				rotateX: true,
+			});
 
 			this.billboards.push({
 				pole,
@@ -122,15 +134,67 @@ export class Billboards {
 		size: { x: number; y: number; z: number };
 		rotation: number;
 		texture: string;
+		videoUrl?: string;
+		autoplay?: boolean;
+		loop?: boolean;
 		borderColor: number;
 		url: string;
 	}): THREE.Mesh {
-		const { position, size, rotation, texture, borderColor, url } = options;
+		const { position, size, rotation, texture, videoUrl, autoplay = true, loop = true, borderColor, url } = options;
 
 		const borderMaterial = new THREE.MeshBasicMaterial({ color: borderColor });
 		borderMaterial.color.convertSRGBToLinear();
 
-		const signMaterial = new THREE.MeshBasicMaterial({ map: resourceManager.loadTexture(texture) });
+		let signMaterial: THREE.Material;
+
+		if (videoUrl) {
+			// 创建视频元素
+			const video = document.createElement('video');
+			video.src = videoUrl;
+			video.autoplay = false; // 先设置为false，稍后手动触发
+			video.loop = loop;
+			video.muted = true; // 视频必须静音才能自动播放（浏览器策略）
+			video.crossOrigin = 'anonymous'; // 处理跨域视频
+			video.playsInline = true; // 允许内联播放
+			video.style.display = 'none'; // 隐藏视频元素
+
+			// 将视频元素添加到DOM中
+			document.body.appendChild(video);
+
+			// 保存视频元素引用，用于后续清理
+			this.videos.push(video);
+
+			// 创建视频纹理
+			const videoTexture = new THREE.VideoTexture(video);
+			videoTexture.minFilter = THREE.LinearFilter;
+			videoTexture.magFilter = THREE.LinearFilter;
+			videoTexture.format = THREE.RGBFormat;
+
+			signMaterial = new THREE.MeshBasicMaterial({ map: videoTexture });
+
+			// 视频加载完成后手动触发播放
+			video.addEventListener('loadedmetadata', () => {
+				if (autoplay) {
+					video.play().catch(error => {
+						console.warn('Video autoplay failed:', error);
+						// 尝试用户交互后播放
+						document.addEventListener('click', () => {
+							video.play().catch(err => {
+								console.warn('Video play after click failed:', err);
+							});
+						}, { once: true });
+					});
+				}
+			});
+
+			// 视频加载失败时的处理
+			video.addEventListener('error', () => {
+				console.error('Video loading error:', videoUrl);
+			});
+		} else {
+			// 原有的图片纹理逻辑
+			signMaterial = new THREE.MeshBasicMaterial({ map: resourceManager.loadTexture(texture) });
+		}
 
 		// 六面材质数组：[左, 右, 上, 下, 前, 后]
 		const materials = [borderMaterial, borderMaterial, borderMaterial, borderMaterial, signMaterial, borderMaterial];
@@ -146,34 +210,7 @@ export class Billboards {
 		return mesh;
 	}
 
-	/**
-	 * 创建纹理平面
-	 * @param position 位置坐标
-	 * @param size 尺寸（x, y）
-	 * @param texture 纹理路径
-	 * @returns 纹理平面网格对象
-	 */
-	private createTexturedPlane(position: { x: number; y: number; z: number }, size: { x: number; y: number }, texture: string): THREE.Mesh {
-		const textureMap = resourceManager.loadTexture(texture, {
-			magFilter: THREE.NearestFilter,
-			minFilter: THREE.LinearFilter,
-		});
 
-		const material = new THREE.MeshBasicMaterial({
-			alphaMap: textureMap,
-			transparent: true,
-			opacity: 1,
-			depthWrite: true,
-			depthTest: true,
-		});
-
-		const mesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(size.x, size.y), material);
-		mesh.position.set(position.x, position.y, position.z);
-		mesh.rotation.x = -Math.PI * 0.5;
-		mesh.renderOrder = 1;
-
-		return mesh;
-	}
 
 	/**
 	 * 创建 "PROJECTS" 文本标签
@@ -228,5 +265,25 @@ export class Billboards {
 				quat: { x: quat.x, y: quat.y, z: quat.z, w: quat.w },
 			});
 		}
+	}
+
+	/**
+	 * 清理资源
+	 * 停止所有视频播放并清理视频元素
+	 */
+	public dispose(): void {
+		// 停止所有视频并从DOM中移除
+		this.videos.forEach(video => {
+			if (!video.paused) {
+				video.pause();
+			}
+			video.src = ''; // 清空视频源
+			video.removeAttribute('src'); // 移除视频源属性
+			// 从DOM中移除视频元素
+			if (video.parentNode) {
+				video.parentNode.removeChild(video);
+			}
+		});
+		this.videos = [];
 	}
 }

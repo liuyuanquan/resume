@@ -22,11 +22,12 @@ def get_file_size(file_path: Path) -> int:
 def extract_resource_paths() -> Dict[str, List[str]]:
     """
     从配置文件中提取资源路径
-    返回包含字体和纹理路径的字典
+    返回包含字体、纹理和视频路径的字典
     """
     resources = {
         "fonts": [],
-        "textures": []
+        "textures": [],
+        "videos": []
     }
     
     try:
@@ -87,6 +88,14 @@ def extract_resource_paths() -> Dict[str, List[str]]:
                     texture_file = texture_match.group(1).split('//')[0].strip()  # 移除行内注释
                     resources["textures"].append(f"img/{texture_file}")
             
+        # 提取视频路径
+        for line in lines:
+            # 提取 videoUrl 配置
+            video_match = re.search(r'videoUrl:\s*["\']/video/([^"\']+)["\']', line)
+            if video_match:
+                video_file = video_match.group(1).split('//')[0].strip()  # 移除行内注释
+                resources["videos"].append(f"video/{video_file}")
+            
     except Exception as e:
         print(f"警告: 无法从配置文件提取路径: {e}")
         print("将使用默认路径...")
@@ -106,6 +115,11 @@ def extract_resource_paths() -> Dict[str, List[str]]:
             "img/lensflare0.png",
             "img/spark.png"
         ]
+        
+        # 默认视频路径
+        resources["videos"] = [
+            "video/skyreels.mp4"
+        ]
     
     return resources
 
@@ -114,6 +128,7 @@ def calculate_resource_sizes() -> Dict:
     result = {
         "fonts": {},
         "textures": {},
+        "videos": {},
         "ammo": {}
     }
     
@@ -140,6 +155,16 @@ def calculate_resource_sizes() -> Dict:
         result["textures"][texture_file] = size
         print(f"  {texture_file}: {size / 1024 / 1024:.2f} MB ({texture_path})")
     
+    # 计算视频大小
+    print("\n计算视频文件大小...")
+    total_videos_size = 0
+    for video_file in resources["videos"]:
+        video_path = PUBLIC_DIR / video_file
+        size = get_file_size(video_path)
+        total_videos_size += size
+        result["videos"][video_file] = size
+        print(f"  {video_file}: {size / 1024 / 1024:.2f} MB ({video_path})")
+    
     # 计算 Ammo.js 相关文件大小
     print("\n计算 Ammo.js 文件大小...")
     ammo_files = ["ammo/ammo.js", "ammo/ammo.wasm.js", "ammo/ammo.wasm.wasm"]
@@ -157,11 +182,12 @@ def calculate_resource_sizes() -> Dict:
     # 计算总大小
     total_fonts = sum(font["size"] for font in result["fonts"].values())
     total_textures = sum(result["textures"].values())
-    total_all = total_fonts + total_textures + total_ammo_size
+    total_all = total_fonts + total_textures + total_videos_size + total_ammo_size
     
     result["totals"] = {
         "fonts": total_fonts,
         "textures": total_textures,
+        "videos": total_videos_size,
         "ammo": total_ammo_size,
         "all": total_all
     }
@@ -169,6 +195,7 @@ def calculate_resource_sizes() -> Dict:
     print(f"\n总计:")
     print(f"  字体: {total_fonts / 1024 / 1024:.2f} MB")
     print(f"  纹理: {total_textures / 1024 / 1024:.2f} MB")
+    print(f"  视频: {total_videos_size / 1024 / 1024:.2f} MB")
     print(f"  Ammo.js: {total_ammo_size / 1024 / 1024:.2f} MB")
     print(f"  总计: {total_all / 1024 / 1024:.2f} MB")
     
