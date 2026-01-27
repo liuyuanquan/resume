@@ -163,6 +163,7 @@ export class ResourceManager {
 	/** 资源缓存 */
 	private fonts: Map<string, THREE.Font> = new Map();
 	private textures: Map<string, THREE.Texture> = new Map();
+	private videos: Map<string, HTMLVideoElement> = new Map();
 	private ammoLib: AmmoType | null = null;
 
 	constructor() {
@@ -420,6 +421,93 @@ export class ResourceManager {
 	}
 
 	/**
+	 * 加载所有预加载视频
+	 */
+	private loadPreloadVideos(
+		tracker: ResourceBytesTracker,
+		onProgress: (loadedResources: number, resourceName?: string) => void
+	): Promise<void> {
+		const videos = RESOURCE_CONFIG.preloadVideos || [];
+		const videoCount: number = videos.length;
+		
+		// 如果没有视频需要加载，直接返回
+		if (videoCount <= 0) {
+			return Promise.resolve();
+		}
+
+		return new Promise<void>((resolve, reject) => {
+			let loadedCount = 0;
+			let hasError = false;
+
+			videos.forEach((url) => {
+				// 处理视频路径，确保能正确提取相对路径
+				let relativePath: string;
+				if (url.includes('/')) {
+					// 包含路径的 URL，提取相对路径（移除 BASE_URL）
+					relativePath = url.replace(/^.*\/video\//, "video/");
+				} else {
+					// 只有文件名，直接添加 video/ 前缀
+					relativePath = `video/${url}`;
+				}
+				const videoSize = (resourceSizes as any).videos?.[relativePath];
+				tracker.initResource(url, videoSize);
+				// 提取文件名作为资源名称
+				const fileName = relativePath.split('/').pop() || relativePath;
+				const resourceName = `视频: ${fileName}`;
+
+				// 创建视频元素
+				const video = document.createElement('video');
+				video.preload = 'auto';
+				video.crossOrigin = 'anonymous';
+
+				// 监听加载事件
+				video.addEventListener('loadeddata', () => {
+					if (hasError) return;
+					this.videos.set(url, video);
+					tracker.completeResource(url);
+					loadedCount++;
+					onProgress(loadedCount, resourceName);
+
+					if (loadedCount === videoCount) {
+						resolve();
+					}
+				});
+
+				// 监听进度事件
+				video.addEventListener('progress', (event) => {
+					const target = event.target as HTMLMediaElement;
+					if (target.buffered.length > 0) {
+						const loaded = target.buffered.end(target.buffered.length - 1);
+						const total = target.duration;
+						if (total > 0) {
+							// 估算加载的字节数（基于总大小和已加载的时间比例）
+							const estimatedLoaded = Math.round((loaded / total) * videoSize);
+							tracker.updateProgress(url, estimatedLoaded, videoSize);
+							onProgress(loadedCount, resourceName); // 触发进度更新但不增加资源计数
+						}
+					}
+				});
+
+				// 监听错误事件
+				video.addEventListener('error', (error) => {
+					console.error(`视频加载错误 [${url}]:`, error);
+					tracker.removeResource(url);
+					loadedCount++;
+					onProgress(loadedCount);
+
+					if (loadedCount === videoCount) {
+						hasError = true;
+						reject(error);
+					}
+				});
+
+				// 设置视频源
+				video.src = url;
+			});
+		});
+	}
+
+	/**
 	 * 加载所有资源
 	 * @param onProgress 可选的进度回调函数，参数为 progress (0-100) 和 resourceName (当前加载的资源名称)
 	 */
@@ -427,6 +515,7 @@ export class ResourceManager {
 		const totalResources =
 			Object.keys(RESOURCE_CONFIG.fonts).length +
 			RESOURCE_CONFIG.preloadTextures.length +
+			(RESOURCE_CONFIG.preloadVideos?.length || 0) +
 			1; // +1 for Ammo.js
 
 		const tracker = new ResourceBytesTracker();
@@ -456,6 +545,12 @@ export class ResourceManager {
 			update(loadedResources, resourceName);
 		});
 
+		// 加载视频
+		const videoPromise = this.loadPreloadVideos(tracker, (count, resourceName) => {
+			loadedResources = Object.keys(RESOURCE_CONFIG.fonts).length + RESOURCE_CONFIG.preloadTextures.length + count;
+			update(loadedResources, resourceName);
+		});
+
 		// 加载 Ammo.js（使用实际大小）
 		// 注意：Ammo.js 的大小已经包含在预设的 totalBytes 中，所以只需要增加 loadedBytes
 		const ammoSize = sizes.ammo?.total ?? 0;
@@ -474,7 +569,7 @@ export class ResourceManager {
 
 		// 并行加载所有资源
 		try {
-			await Promise.all([fontPromises, texturePromise, ammoPromise]);
+			await Promise.all([fontPromises, texturePromise, videoPromise, ammoPromise]);
 		} catch (error) {
 			// 即使有资源加载失败，也确保进度更新完成
 			await finalize();
@@ -500,6 +595,19 @@ export class ResourceManager {
 	 */
 	public getAmmo(): AmmoType | null {
 		return this.ammoLib;
+	}
+
+	/**
+	 * 获取已加载的视频
+	 * @param url 视频URL，可选。如果不指定，返回第一个视频
+	 * @returns HTMLVideoElement 对象，如果视频未加载则返回 null
+	 */
+	public getVideo(url?: string): HTMLVideoElement | null {
+		if (url) {
+			return this.videos.get(url) || null;
+		}
+		// 如果没有指定URL，返回第一个视频
+		return this.videos.values().next().value || null;
 	}
 
 	/**

@@ -352,7 +352,7 @@ export const BILLBOARDS_CONFIG = {
 		{
 			position: { x: -80, y: 2.5, z: -70 }, // 广告牌位置
 			texture: "project-placeholder.png", // 广告牌纹理（待替换为实际项目截图）
-			videoUrl: "/video/skyreels.mp4", // 视频路径
+			videoUrl: "skyreels.mp4", // 视频路径
 			url: "https://skyreels-website.vercel.app/", // 点击链接
 			type: "horizontal" as const, // 广告牌类型
 			rotation: Math.PI * 0.22, // 旋转角度
@@ -550,10 +550,14 @@ export const RESOURCE_CONFIG = {
 		`${BASE_URL}img/brick-wall.webp`, // 砖墙纹理
 		`${BASE_URL}img/billboard-wood.webp`, // 广告牌背景纹理
 		`${BASE_URL}img/project-placeholder.webp`, // 项目占位图
+		`${BASE_URL}img/project-placeholder.png`, // 项目占位图
 		`${BASE_URL}img/lens-flare.webp`, // 镜头光晕纹理
 		`${BASE_URL}img/particle-spark.webp`, // 粒子火花纹理
 		`${BASE_URL}img/link-github.webp`, // GitHub 链接盒子纹理
 		`${BASE_URL}img/link-juejin.webp`, // 掘金链接盒子纹理
 		`${BASE_URL}img/link-qqmail.webp`, // QQ邮箱链接盒子纹理
+	],
+	preloadVideos: [
+		`${BASE_URL}video/skyreels.mp4`, // SkyReels 视频
 	],
 } as const;

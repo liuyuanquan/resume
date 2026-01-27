@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { World, resourceManager } from "../core";
 import { createFloatingLabel } from "./Shapes";
-import { BILLBOARDS_CONFIG } from "../config";
+import { BILLBOARDS_CONFIG, BASE_URL } from "../config";
 
 /**
  * 广告牌对象类
@@ -148,32 +148,28 @@ export class Billboards {
 		let signMaterial: THREE.Material;
 
 		if (videoUrl) {
-			// 创建视频元素
-			const video = document.createElement('video');
-			video.src = videoUrl;
-			video.autoplay = false; // 先设置为false，稍后手动触发
-			video.loop = loop;
-			video.muted = true; // 视频必须静音才能自动播放（浏览器策略）
-			video.crossOrigin = 'anonymous'; // 处理跨域视频
-			video.playsInline = true; // 允许内联播放
-			video.style.display = 'none'; // 隐藏视频元素
+			// 从资源管理器获取视频元素
+			const videoPath = `${BASE_URL}video/${videoUrl}`;
+			const video = resourceManager.getVideo(videoPath);
 
-			// 将视频元素添加到DOM中
-			document.body.appendChild(video);
+			if (video) {
+				// 设置视频属性
+				video.loop = loop;
+				video.muted = true; // 视频必须静音才能自动播放（浏览器策略）
+				video.playsInline = true; // 允许内联播放
 
-			// 保存视频元素引用，用于后续清理
-			this.videos.push(video);
+				// 保存视频元素引用，用于后续清理
+				this.videos.push(video);
 
-			// 创建视频纹理
-			const videoTexture = new THREE.VideoTexture(video);
-			videoTexture.minFilter = THREE.LinearFilter;
-			videoTexture.magFilter = THREE.LinearFilter;
-			videoTexture.format = THREE.RGBFormat;
+				// 创建视频纹理
+				const videoTexture = new THREE.VideoTexture(video);
+				videoTexture.minFilter = THREE.LinearFilter;
+				videoTexture.magFilter = THREE.LinearFilter;
+				videoTexture.format = THREE.RGBFormat;
 
-			signMaterial = new THREE.MeshBasicMaterial({ map: videoTexture });
+				signMaterial = new THREE.MeshBasicMaterial({ map: videoTexture });
 
-			// 视频加载完成后手动触发播放
-			video.addEventListener('loadedmetadata', () => {
+				// 视频加载完成后手动触发播放
 				if (autoplay) {
 					video.play().catch(error => {
 						console.warn('Video autoplay failed:', error);
@@ -185,12 +181,11 @@ export class Billboards {
 						}, { once: true });
 					});
 				}
-			});
-
-			// 视频加载失败时的处理
-			video.addEventListener('error', () => {
-				console.error('Video loading error:', videoUrl);
-			});
+			} else {
+				// 如果视频未加载，使用图片纹理作为备选
+				console.warn('Video not found in resource manager, using image texture instead:', videoUrl);
+				signMaterial = new THREE.MeshBasicMaterial({ map: resourceManager.loadTexture(texture) });
+			}
 		} else {
 			// 原有的图片纹理逻辑
 			signMaterial = new THREE.MeshBasicMaterial({ map: resourceManager.loadTexture(texture) });
